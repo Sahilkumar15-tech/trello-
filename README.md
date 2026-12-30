@@ -102,21 +102,27 @@ npm run build      # Build for production
 
 Errors are returned as `{ "error": "message" }` with status `400`, `401`, `404`, or `500`.
 
-## Deployment (Vercel — Two Projects, One GitHub Repo)
+## Deployment (Single Vercel Project — Vercel Services)
 
-1. Push the `taskboard/` project to a GitHub repository.
-2. **Backend Vercel project**
-   - Import the repo with **Root Directory** set to `backend`.
-   - Set environment variables: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `FRONTEND_URL` (temporarily set to `http://localhost:5173` until the frontend URL exists).
-   - Deploy and confirm `https://<backend>.vercel.app/api/health` returns `{"status":"ok","service":"taskboard-backend"}`.
-3. **Frontend Vercel project**
-   - Import the same repo with **Root Directory** set to `frontend`.
-   - Set environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_API_URL` (`https://<backend>.vercel.app`).
-   - Deploy (`frontend/vercel.json` rewrites SPA routes so refreshing `/boards/:id` never 404s).
-4. **Update CORS origin**
-   - In the backend Vercel project, update `FRONTEND_URL` to `https://<frontend>.vercel.app` and redeploy.
-5. **Update Supabase Auth URL settings**
-   - Set **Site URL** to `https://<frontend>.vercel.app`.
+`vercel.json` at the repo root composes both services into **one Vercel project** (using Vercel Services, currently in Beta on all plans):
+- `/api/*` → Express backend (`backend/src/index.ts`)
+- `/*` → React + Vite SPA (`frontend/`, with rewrite to `/index.html` so refreshing `/boards/:id` never 404s)
+
+1. Push this repository to GitHub.
+2. Go to [vercel.com/new](https://vercel.com/new) and import the repository (**leave Root Directory blank / `.`**).
+3. Under **Environment Variables**, add:
+   - `SUPABASE_URL`
+   - `SUPABASE_PUBLISHABLE_KEY`
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_PUBLISHABLE_KEY`
+   - *(Optional)* `FRONTEND_URL` (same-origin requests are allowed automatically; set this only if calling the API from another origin)
+   - *(Leave `VITE_API_URL` unset or empty on Vercel so the frontend calls same-origin `/api/...`)*
+4. Click **Deploy**.
+5. Verify:
+   - `https://<your-project>.vercel.app/api/health` returns `{"status":"ok","service":"taskboard-backend"}`
+   - Refreshing `https://<your-project>.vercel.app/boards/<id>` loads the app instead of returning 404
+6. In **Supabase → Authentication → URL Configuration**:
+   - Set **Site URL** to `https://<your-project>.vercel.app`.
    - Ensure **Redirect URLs** includes both:
-     - `https://<frontend>.vercel.app/auth/callback`
+     - `https://<your-project>.vercel.app/auth/callback`
      - `http://localhost:5173/auth/callback`

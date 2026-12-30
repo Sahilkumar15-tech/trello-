@@ -18,7 +18,8 @@ const envSchema = z.object({
   FRONTEND_URL: z
     .string()
     .url("FRONTEND_URL must be a valid URL.")
-    .transform((url) => url.replace(/\/+$/, "")),
+    .transform((url) => url.replace(/\/+$/, ""))
+    .optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

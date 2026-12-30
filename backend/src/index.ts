@@ -10,23 +10,47 @@ import { AppError } from "./types/index.js";
 const app = express();
 
 app.use(
-  cors({
-    origin(origin, callback) {
-      // Allow non-browser requests (health probes, curl) and exact FRONTEND_URL matches.
-      if (!origin) {
-        callback(null, true);
-        return;
+  cors((req, callback) => {
+    const origin = req.headers.origin;
+    const baseOptions = {
+      credentials: true,
+      methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
+    };
+
+    // Allow non-browser requests (health checks, curl).
+    if (!origin) {
+      callback(null, { ...baseOptions, origin: true });
+      return;
+    }
+
+    const normalizedOrigin = origin.replace(/\/+$/, "");
+
+    // Allow the explicitly configured FRONTEND_URL origin.
+    if (env.FRONTEND_URL && normalizedOrigin === env.FRONTEND_URL) {
+      callback(null, { ...baseOptions, origin: true });
+      return;
+    }
+
+    // Allow same-origin requests when frontend and backend share one Vercel domain.
+    const forwardedHost = req.headers["x-forwarded-host"];
+    const host =
+      typeof forwardedHost === "string"
+        ? forwardedHost.split(",")[0].trim()
+        : req.headers.host;
+
+    if (host) {
+      try {
+        if (new URL(normalizedOrigin).host === host) {
+          callback(null, { ...baseOptions, origin: true });
+          return;
+        }
+      } catch {
+        // Fall through to reject malformed origins.
       }
-      const normalizedOrigin = origin.replace(/\/+$/, "");
-      if (normalizedOrigin === env.FRONTEND_URL) {
-        callback(null, true);
-        return;
-      }
-      callback(new AppError(403, "Origin not allowed by CORS."));
-    },
-    credentials: true,
-    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    }
+
+    callback(new AppError(403, "Origin not allowed by CORS."));
   }),
 );
 
